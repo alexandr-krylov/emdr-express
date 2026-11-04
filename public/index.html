@@ -326,8 +326,9 @@
                 description,
                 invoiceId: order.invoiceId,
                 accountId: email,
-                email,
-                paymentSchema: "Single"
+                paymentSchema: "Single",
+                receiptEmail: email,
+                emailBehavior: "Required"
             });
         }
 
