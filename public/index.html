@@ -183,36 +183,8 @@
         </div>
     </section>
 
-    <div class="donation-modal" id="donationModal" aria-hidden="true" hidden>
-        <div class="donation-modal__backdrop" data-donation-close></div>
-        <div class="donation-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="donationTitle">
-            <button class="donation-modal__close" type="button" data-donation-close aria-label="Закрыть">×</button>
-            <h2 id="donationTitle">Пожертвование</h2>
-
-            <form class="payment-form" id="donationForm">
-                <label for="donationAmount">Сумма пожертвования, ₸</label>
-                <input type="number" id="donationAmount" min="1" step="1" inputmode="numeric" placeholder="Введите сумму" required>
-
-                <label for="donationEmail">Email для получения чека</label>
-                <input type="email" id="donationEmail" placeholder="your@email.com" required>
-
-                <div class="agreement">
-                    <label class="agreement-label">
-                        <input type="checkbox" id="donationAgree" required>
-                        <span>Я принимаю условия <a href="docs/oferta.pdf">публичной оферты</a> и <a href="docs/privacy.pdf">политики конфиденциальности</a></span>
-                    </label>
-                </div>
-
-                <button type="submit" class="submit-btn" id="donationSubmitBtn" disabled>
-                    Пожертвовать
-                </button>
-            </form>
-        </div>
-    </div>
-
     <footer>
         <div class="container footer-content">
-            <button class="footer-donate-btn" type="button" id="donationOpenBtn">Пожертвовать</button>
             <span>© 2026 EMDR Kazakhstan</span>
         </div>
     </footer>
@@ -226,15 +198,6 @@
         const submitBtn = document.getElementById("submitBtn");
         const paymentForm = document.getElementById("paymentForm");
         const paymentValue = document.querySelectorAll(".payment-value");
-
-        const donationOpenBtn = document.getElementById("donationOpenBtn");
-        const donationModal = document.getElementById("donationModal");
-        const donationForm = document.getElementById("donationForm");
-        const donationAmount = document.getElementById("donationAmount");
-        const donationEmail = document.getElementById("donationEmail");
-        const donationAgree = document.getElementById("donationAgree");
-        const donationSubmitBtn = document.getElementById("donationSubmitBtn");
-        const donationCloseControls = document.querySelectorAll("[data-donation-close]");
 
         paymentValue.forEach(value => value.textContent = AMOUNT.toLocaleString("ru-RU"));
 
@@ -290,61 +253,6 @@
                 alert("Ошибка: " + error.message);
             } finally {
                 submitBtn.disabled = !agree.checked;
-            }
-        });
-
-        function openDonationModal() {
-            donationModal.hidden = false;
-            donationModal.classList.add("is-open");
-            donationModal.setAttribute("aria-hidden", "false");
-            donationAmount.focus();
-        }
-
-        function closeDonationModal() {
-            donationModal.classList.remove("is-open");
-            donationModal.setAttribute("aria-hidden", "true");
-            donationModal.hidden = true;
-        }
-
-        function updateDonationSubmitState() {
-            const amount = Number(donationAmount.value);
-            donationSubmitBtn.disabled = !donationAgree.checked || !donationEmail.value.trim() || !Number.isFinite(amount) || amount <= 0;
-        }
-
-        donationOpenBtn.addEventListener("click", openDonationModal);
-        donationCloseControls.forEach(control => control.addEventListener("click", closeDonationModal));
-        donationAmount.addEventListener("input", updateDonationSubmitState);
-        donationEmail.addEventListener("input", updateDonationSubmitState);
-        donationAgree.addEventListener("change", updateDonationSubmitState);
-
-        document.addEventListener("keydown", (e) => {
-            if (e.key === "Escape" && donationModal.classList.contains("is-open")) {
-                closeDonationModal();
-            }
-        });
-
-        donationForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-
-            if (!donationForm.checkValidity()) {
-                donationForm.reportValidity();
-                return;
-            }
-
-            const amount = Number(donationAmount.value);
-            const email = donationEmail.value.trim();
-
-            try {
-                donationSubmitBtn.disabled = true;
-                await startPayment({
-                    email,
-                    amount,
-                    description: "Пожертвование EMDR Express"
-                });
-            } catch (error) {
-                alert("Ошибка: " + error.message);
-            } finally {
-                updateDonationSubmitState();
             }
         });
     </script>
