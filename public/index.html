@@ -157,12 +157,16 @@
             <div class="payment-card">
                 <div class="payment-summary">
                     <div class="payment-title">Интенсив EMDR</div>
-                    <div class="payment-amount"><span class="payment-value">0</span> ₸</div>
+                    <div class="payment-amount"><span class="payment-value">57&nbsp;000</span> ₸</div>
                 </div>
 
                 <form class="payment-form" id="paymentForm">
                     <label>Email для получения чека</label>
                     <input type="email" id="email" placeholder="your@email.com" required>
+
+                    <label for="promoCode">Есть промокод?</label>
+                    <input type="text" id="promoCode" name="promoCode" spellcheck="false">
+                    <small id="promoStatus" role="status"></small>
 
                     <div class="agreement">
                         <label class="agreement-label">
@@ -172,7 +176,7 @@
                     </div>
 
                     <button type="submit" class="submit-btn" id="submitBtn" disabled>
-                        <span id="btnText">Оплатить <span class="payment-value">0</span> ₸</span>
+                        <span id="btnText">Оплатить <span class="payment-value">57&nbsp;000</span> ₸</span>
                     </button>
                 </form>
 
@@ -220,12 +224,19 @@
     <script>
         const PAYMENT_ENDPOINT = "/api/create-order.php";
         const PUBLIC_TERMINAL_ID = "pk_74581f49e946383ca02b9efdd2d0e";
-        const AMOUNT = 57000;
+        const promoInput = document.getElementById("promoCode");
+        const promoStatus = document.getElementById("promoStatus");
+        let quotedAmount = null;
+        let revision = 0;
+        let timer;
+        let paying = false;
 
         const agree = document.getElementById("agree");
         const submitBtn = document.getElementById("submitBtn");
         const paymentForm = document.getElementById("paymentForm");
         const paymentValue = document.querySelectorAll(".payment-value");
+
+        let baseAmount = Number(paymentValue[0].textContent.replace(/\s/g, ""));
 
         const donationOpenBtn = document.getElementById("donationOpenBtn");
         const donationModal = document.getElementById("donationModal");
@@ -236,29 +247,60 @@
         const donationSubmitBtn = document.getElementById("donationSubmitBtn");
         const donationCloseControls = document.querySelectorAll("[data-donation-close]");
 
-        paymentValue.forEach(value => value.textContent = AMOUNT.toLocaleString("ru-RU"));
+        function updateSubmit() {
+            submitBtn.disabled = paying || !agree.checked || quotedAmount === null;
+        }
 
-        agree.addEventListener("change", () => {
-            submitBtn.disabled = !agree.checked;
-        });
+        function refreshPrice() {
+            const current = ++revision;
+            const code = promoInput.value.trim();
+            quotedAmount = code ? null : baseAmount;
+            updateSubmit();
+            paymentValue.forEach(value => value.textContent = baseAmount.toLocaleString("ru-RU"));
+            promoStatus.textContent = code ? "Проверяем промокод…" : "";
+            clearTimeout(timer);
+            timer = setTimeout(async () => {
+                try {
+                    const res = await fetch("/api/price.php?code=" + encodeURIComponent(code));
+                    const price = await res.json();
+                    if (current !== revision) return;
+                    if (!res.ok) throw new Error(price.error);
+                    if (!code) baseAmount = price.amount;
+                    quotedAmount = price.amount;
+                    paymentValue.forEach(value => value.textContent = quotedAmount.toLocaleString("ru-RU"));
+                    promoStatus.textContent = code ? "Промокод применён" : "";
+                } catch (error) {
+                    if (current !== revision) return;
+                    promoStatus.textContent = code ? (error.message || "Не удалось проверить промокод") : "";
+                }
+                updateSubmit();
+            }, code ? 250 : 0);
+        }
 
-        async function startPayment({ email, amount, description }) {
+        agree.addEventListener("change", updateSubmit);
+        promoInput.addEventListener("input", refreshPrice);
+        refreshPrice();
+
+        async function startPayment({ email, amount, description, promoCode, kind = "intensive" }) {
             const res = await fetch(PAYMENT_ENDPOINT, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, amount })
+                body: JSON.stringify({ email, amount, promoCode, kind })
             });
 
+            const order = await res.json().catch(() => {
+                throw new Error("Сервис оплаты временно недоступен. Попробуйте ещё раз позже.");
+            });
             if (!res.ok) {
-                throw new Error("Не удалось создать заказ");
+                if (kind === "intensive") refreshPrice();
+                throw new Error(order.error || "Не удалось создать заказ");
             }
 
-            const order = await res.json();
             const widget = new tiptop.Widget();
 
             return widget.start({
                 publicTerminalId: PUBLIC_TERMINAL_ID,
-                amount,
+                amount: order.amount,
                 currency: "KZT",
                 description,
                 invoiceId: order.invoiceId,
@@ -279,17 +321,23 @@
 
             const email = document.getElementById("email").value.trim();
 
+            if (quotedAmount === null || paying) return;
             try {
-                submitBtn.disabled = true;
+                paying = true;
+                promoInput.disabled = true;
+                updateSubmit();
                 await startPayment({
                     email,
-                    amount: AMOUNT,
+                    promoCode: document.getElementById("promoCode").value.trim() || undefined,
+                    amount: quotedAmount,
                     description: "Интенсив EMDR Express"
                 });
             } catch (error) {
                 alert("Ошибка: " + error.message);
             } finally {
-                submitBtn.disabled = !agree.checked;
+                paying = false;
+                promoInput.disabled = false;
+                updateSubmit();
             }
         });
 
@@ -339,6 +387,7 @@
                 await startPayment({
                     email,
                     amount,
+                    kind: "donation",
                     description: "Пожертвование EMDR Express"
                 });
             } catch (error) {

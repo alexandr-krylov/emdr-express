@@ -4,7 +4,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile-php
+    environment:
+      SQLITE_PATH: /var/lib/emdr/database.sqlite
+    command:
+      - sh
+      - -ec
+      - |
+        chown www-data:www-data /var/lib/emdr
+        su -s /bin/sh www-data -c 'php bin/migrate.php'
+        exec php-fpm
     volumes:
+      - dev_db:/var/lib/emdr
       - .:/var/www/html
     expose:
       - 9000
@@ -24,3 +34,6 @@ services:
 networks:
   web_network:
     driver: bridge
+
+volumes:
+  dev_db:
